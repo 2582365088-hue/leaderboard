@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>排行榜</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #e8e8e8;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 40px 20px;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+  }
+
+  .main-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    max-width: 750px;
+  }
+
+  /* ========== 控制面板 ========== */
+  .control-panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    font-weight: bold;
+    font-size: 14px;
+  }
+
+  .control-panel label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .control-panel input[type="range"] {
+    width: 100px;
+  }
+
+  .control-panel input[type="color"] {
+    width: 32px;
+    height: 28px;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 1px;
+  }
+
+  .control-panel input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .btn {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-add { background: #4a90d9; color: #fff; }
+  .btn-add:hover { background: #3a7bc8; }
+
+  .btn-reset { background: #f0f0f0; color: #333; }
+  .btn-reset:hover { background: #e0e0e0; }
+
+  .btn-export { background: #27ae60; color: #fff; }
+  .btn-export:hover { background: #219a52; }
+
+  .btn-import { background: #f39c12; color: #fff; }
+  .btn-import:hover { background: #e08e0b; }
+
+  .btn-png { background: #8e44ad; color: #fff; }
+  .btn-png:hover { background: #7d3c98; }
+
+  /* ========== 导出设置折叠面板 ========== */
+  .export-settings {
+    background: #fff;
+    border-radius: 12px;
+    padding: 14px 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    font-weight: bold;
+    font-size: 14px;
+    width: 100%;
+  }
+
+  .export-settings .section-title {
+    color: #8e44ad;
+    font-weight: 900;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  .export-settings label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* ========== 排行榜卡片 ========== */
+  .leaderboard {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .leaderboard-header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #fff;
+    padding: 20px 28px;
+    text-align: center;
+  }
+
+  .leaderboard-header h1 {
+    font-weight: 900;
+    font-size: 28px;
+    letter-spacing: 2px;
+    margin: 0;
+    cursor: text;
+    outline: none;
+    border-radius: 6px;
+    padding: 2px 12px;
+    transition: background 0.15s;
+  }
+
+  .leaderboard-header h1:hover { background: rgba(255,255,255,0.08); }
+  .leaderboard-header h1:focus { background: rgba(255,255,255,0.15); }
+
+  .leaderboard-body { padding: 12px 0; }
+
+  /* ========== 单行 ========== */
+  .row {
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    transition: background 0.15s;
+    border-bottom: 2px dashed #e8e8e8;
+  }
+
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #f8f9ff; }
+
+  .rank {
+    width: 48px;
+    font-weight: 900;
+    font-size: 20px;
+    text-align: center;
+    flex-shrink: 0;
+    color: #888;
+  }
+
+  .rank.top { color: #e74c3c; }
+  .rank.top2 { color: #f39c12; }
+  .rank.top3 { color: #3498db; }
+
+  .rank-badge { font-size: 26px; display: block; }
+
+  .name {
+    flex: 1;
+    font-weight: 700;
+    font-size: 18px;
+    padding: 14px 12px;
+    outline: none;
+    border-radius: 8px;
+    cursor: text;
+    transition: background 0.15s;
+    min-width: 0;
+    word-break: break-all;
+    color: #222;
+  }
+
+  .name:hover { background: #f0f2ff; }
+  .name:focus { background: #e8ebff; }
+
+  .votes {
+    width: 100px;
+    font-weight: 900;
+    font-size: 20px;
+    text-align: center;
+    padding: 14px 8px;
+    outline: none;
+    border-radius: 8px;
+    cursor: text;
+    transition: background 0.15s;
+    flex-shrink: 0;
+    color: #2c3e50;
+  }
+
+  .votes:hover { background: #f0f2ff; }
+  .votes:focus { background: #e8ebff; }
+
+  .btn-delete {
+    width: 32px; height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #ccc;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    margin-left: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .btn-delete:hover { background: #ffe0e0; color: #e74c3c; }
+
+  .hint {
+    font-weight: bold;
+    font-size: 13px;
+    color: #aaa;
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    color: #ccc;
+    font-weight: bold;
+    font-size: 16px;
+  }
+
+  #importFile { display: none; }
+
+  .loading-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(255,255,255,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    font-weight: 900;
+    font-size: 20px;
+    color: #333;
+  }
+</style>
+</head>
+<body>
+
+<div class="main-container">
+
+  <!-- 控制面板：尺寸 -->
+  <div class="control-panel">
+    <label>卡片宽度 <input type="range" id="widthSlider" min="350" max="1200" value="700" step="10"></label>
+    <span id="widthValue" style="font-weight:900;min-width:42px;">700px</span>
+
+    <label>行高 <input type="range" id="heightSlider" min="36" max="80" value="56" step="2"></label>
+    <span id="heightValue" style="font-weight:900;min-width:38px;">56px</span>
+
+    <label>字号 <input type="range" id="fontSlider" min="14" max="28" value="18" step="1"></label>
+    <span id="fontValue" style="font-weight:900;min-width:32px;">18px</span>
+
+    <button class="btn btn-add" onclick="addRow()" title="添加一行">＋ 添加</button>
+    <button class="btn btn-export" onclick="exportData()" title="导出数据为JSON备份">📥 导出数据</button>
+    <button class="btn btn-import" onclick="document.getElementById('importFile').click()" title="从JSON文件导入">📤 导入数据</button>
+    <input type="file" id="importFile" accept=".json" onchange="importData(event)">
+    <button class="btn btn-reset" onclick="resetDefault()" title="恢复默认数据">↺ 重置</button>
+  </div>
+
+  <!-- 导出图片设置 -->
+  <div class="export-settings">
+    <span class="section-title">🖼️ 导出设置</span>
+
+    <label>导出底色 <input type="color" id="exportBgColor" value="#ffffff" title="导出PNG的背景色"></label>
+    <label style="gap:4px;">
+      <input type="checkbox" id="exportBgTransparent" title="勾选后导出透明背景PNG">
+      透明底
+    </label>
+
+    <label>名字颜色 <input type="color" id="exportNameColor" value="#222222" title="导出时名字的字体颜色"></label>
+
+    <label>票数颜色 <input type="color" id="exportVotesColor" value="#2c3e50" title="导出时票数的字体颜色"></label>
+
+    <label>排名颜色 <input type="color" id="exportRankColor" value="#888888" title="导出时排名数字的颜色"></label>
+
+    <button class="btn btn-png" onclick="exportPNG()" title="按上方设置导出PNG图片">🖼️ 导出图片</button>
+  </div>
+
+  <!-- 排行榜 -->
+  <div class="leaderboard" id="leaderboard">
+    <div class="leaderboard-header">
+      <h1 contenteditable="true" id="boardTitle">🏆 排 行 榜</h1>
+    </div>
+    <div class="leaderboard-body" id="boardBody"></div>
+  </div>
+
+  <div class="hint">💡 点击名称或票数直接编辑 &nbsp;|&nbsp; 排行榜按票数自动排序 &nbsp;|&nbsp; 数据自动保存</div>
+
+</div>
+
+<script>
+  // ========== 默认数据 ==========
+  const DEFAULT_DATA = [
+    { name: '张三', votes: 9820 },
+    { name: '李四', votes: 8750 },
+    { name: '王五', votes: 7430 },
+    { name: '赵六', votes: 6210 },
+    { name: '陈七', votes: 5890 },
+    { name: '周八', votes: 4520 },
+    { name: '吴九', votes: 3180 },
+    { name: '郑十', votes: 2050 },
+  ];
+
+  let data = loadData();
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem('leaderboard_data');
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length > 0) return arr;
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+
+  function saveData() {
+    localStorage.setItem('leaderboard_data', JSON.stringify(data));
+  }
+
+  function sortData() {
+    data.sort((a, b) => b.votes - a.votes);
+  }
+
+  // ========== 渲染 ==========
+  function render() {
+    sortData();
+    saveData();
+    const body = document.getElementById('boardBody');
+    if (data.length === 0) {
+      body.innerHTML = '<div class="empty-state">暂无数据，点击上方「＋ 添加」按钮</div>';
+      return;
+    }
+    body.innerHTML = data.map((item, i) => {
+      let rankClass = '';
+      let rankContent = i + 1;
+      if (i === 0) { rankClass = ' top'; rankContent = '<span class="rank-badge">🥇</span>'; }
+      else if (i === 1) { rankClass = ' top2'; rankContent = '<span class="rank-badge">🥈</span>'; }
+      else if (i === 2) { rankClass = ' top3'; rankContent = '<span class="rank-badge">🥉</span>'; }
+      return `
+        <div class="row" data-index="${i}">
+          <div class="rank${rankClass}">${rankContent}</div>
+          <div class="name" contenteditable="true" data-field="name" data-index="${i}">${escapeHtml(item.name)}</div>
+          <div class="votes" contenteditable="true" data-field="votes" data-index="${i}">${item.votes}</div>
+          <button class="btn-delete" data-index="${i}" title="删除此行">✕</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ========== 编辑处理 ==========
+  document.addEventListener('input', function(e) {
+    const el = e.target;
+    if (!el.dataset.field || !el.dataset.index) return;
+    const index = parseInt(el.dataset.index);
+    const field = el.dataset.field;
+    if (index < 0 || index >= data.length) return;
+
+    if (field === 'votes') {
+      const num = parseInt(el.textContent.replace(/[^\d]/g, ''), 10);
+      data[index].votes = isNaN(num) ? 0 : num;
+    } else {
+      data[index].name = el.textContent.trim() || '未命名';
+    }
+    saveData();
+  });
+
+  document.addEventListener('paste', function(e) {
+    const el = e.target;
+    if (!el.dataset.field) return;
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+    if (el.dataset.field === 'votes') {
+      el.textContent = text.replace(/[^\d]/g, '') || '0';
+    } else {
+      el.textContent = text.trim() || '未命名';
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  document.addEventListener('keydown', function(e) {
+    const el = e.target;
+    if (el.dataset.field === 'votes') {
+      const allowed = ['Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Tab','Home','End','Escape','Enter'];
+      if (allowed.includes(e.key)) return;
+      if (e.ctrlKey || e.metaKey) return;
+      if (!/^\d$/.test(e.key)) e.preventDefault();
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      el.blur();
+      setTimeout(() => render(), 100);
+    }
+  });
+
+  document.addEventListener('focusout', function(e) {
+    const el = e.target;
+    if (el.dataset.field) {
+      if (el.dataset.field === 'votes') {
+        const num = parseInt(el.textContent.replace(/[^\d]/g, ''), 10);
+        el.textContent = isNaN(num) ? '0' : num;
+      }
+      if (el.dataset.field === 'name') {
+        el.textContent = el.textContent.trim() || '未命名';
+      }
+      setTimeout(() => render(), 150);
+    }
+  });
+
+  // ========== 删除行 ==========
+  document.addEventListener('click', function(e) {
+    if (e.target.classList.contains('btn-delete')) {
+      const index = parseInt(e.target.dataset.index);
+      if (!isNaN(index) && index >= 0 && index < data.length) {
+        data.splice(index, 1);
+        render();
+      }
+    }
+  });
+
+  // ========== 按钮操作 ==========
+  function addRow() {
+    data.push({ name: '新成员', votes: 0 });
+    render();
+    setTimeout(() => {
+      const names = document.querySelectorAll('.name');
+      const last = names[names.length - 1];
+      if (last) {
+        last.focus();
+        const range = document.createRange();
+        range.selectNodeContents(last);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }, 100);
+  }
+
+  function resetDefault() {
+    if (confirm('确定要恢复默认数据吗？当前数据将被覆盖。')) {
+      data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      render();
+    }
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const now = new Date();
+    const ts = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}-${String(now.getMinutes()).padStart(2,'0')}`;
+    a.href = url;
+    a.download = `排行榜备份_${ts}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const arr = JSON.parse(e.target.result);
+        if (!Array.isArray(arr)) throw new Error('格式错误');
+        for (const item of arr) {
+          if (typeof item.name !== 'string' || typeof item.votes !== 'number') {
+            throw new Error('数据格式不正确：每项需要 name（字符串）和 votes（数字）');
+          }
+        }
+        if (confirm(`即将导入 ${arr.length} 条数据，当前数据将被覆盖。确定继续？`)) {
+          data = arr;
+          render();
+        }
+      } catch (err) {
+        alert('导入失败：' + err.message + '\n\n请选择有效的排行榜备份文件（.json）。');
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  }
+
+  // ========== 导出设置（读取/保存） ==========
+  const exportBgColor   = document.getElementById('exportBgColor');
+  const exportBgTransp  = document.getElementById('exportBgTransparent');
+  const exportNameColor = document.getElementById('exportNameColor');
+  const exportVotesColor = document.getElementById('exportVotesColor');
+  const exportRankColor = document.getElementById('exportRankColor');
+
+  function loadExportSettings() {
+    const saved = localStorage.getItem('leaderboard_export_settings');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return {
+      bgColor: '#ffffff',
+      transparent: false,
+      nameColor: '#222222',
+      votesColor: '#2c3e50',
+      rankColor: '#888888',
+    };
+  }
+
+  function saveExportSettings() {
+    localStorage.setItem('leaderboard_export_settings', JSON.stringify({
+      bgColor: exportBgColor.value,
+      transparent: exportBgTransp.checked,
+      nameColor: exportNameColor.value,
+      votesColor: exportVotesColor.value,
+      rankColor: exportRankColor.value,
+    }));
+  }
+
+  // 初始化导出设置
+  (function initExportSettings() {
+    const s = loadExportSettings();
+    exportBgColor.value = s.bgColor;
+    exportBgTransp.checked = s.transparent;
+    exportNameColor.value = s.nameColor;
+    exportVotesColor.value = s.votesColor;
+    exportRankColor.value = s.rankColor;
+
+    // 透明底勾选时禁用颜色选择器
+    exportBgColor.disabled = exportBgTransp.checked;
+    exportBgTransp.addEventListener('change', function() {
+      exportBgColor.disabled = this.checked;
+      saveExportSettings();
+    });
+
+    [exportBgColor, exportNameColor, exportVotesColor, exportRankColor].forEach(el => {
+      el.addEventListener('input', saveExportSettings);
+    });
+  })();
+
+  // ========== 导出 PNG 图片 ==========
+  async function exportPNG() {
+    const lb = document.getElementById('leaderboard');
+    const isTransparent = exportBgTransp.checked;
+    const bgColor = isTransparent ? null : exportBgColor.value;
+    const nameColor = exportNameColor.value;
+    const votesColor = exportVotesColor.value;
+    const rankColor = exportRankColor.value;
+
+    // 显示 loading
+    const overlay = document.createElement('div');
+    overlay.className = 'loading-overlay';
+    overlay.textContent = '⏳ 正在生成图片...';
+    document.body.appendChild(overlay);
+
+    try {
+      // 临时隐藏删除按钮
+      const delBtns = lb.querySelectorAll('.btn-delete');
+      delBtns.forEach(b => b.style.display = 'none');
+
+      // 去掉 hover 背景
+      const rows = lb.querySelectorAll('.row');
+      rows.forEach(r => { r.style.background = isTransparent ? 'transparent' : (bgColor || '#fff'); });
+
+      // 设置排行榜卡片背景
+      const origLbBg = lb.style.background;
+      lb.style.background = isTransparent ? 'transparent' : (bgColor || '#fff');
+
+      // 设置字体颜色
+      const nameEls = lb.querySelectorAll('.name');
+      const votesEls = lb.querySelectorAll('.votes');
+      const rankEls = lb.querySelectorAll('.rank');
+
+      const origNameColors = [];
+      const origVotesColors = [];
+      const origRankColors = [];
+
+      nameEls.forEach(el => { origNameColors.push(el.style.color); el.style.color = nameColor; });
+      votesEls.forEach(el => { origVotesColors.push(el.style.color); el.style.color = votesColor; });
+      rankEls.forEach(el => { origRankColors.push(el.style.color); el.style.color = rankColor; });
+
+      const canvas = await html2canvas(lb, {
+        backgroundColor: isTransparent ? null : (bgColor || '#ffffff'),
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        allowTaint: true,
+      });
+
+      // 恢复所有样式
+      delBtns.forEach(b => b.style.display = '');
+      rows.forEach(r => { r.style.background = ''; });
+      lb.style.background = origLbBg;
+
+      nameEls.forEach((el, i) => { el.style.color = origNameColors[i] || ''; });
+      votesEls.forEach((el, i) => { el.style.color = origVotesColors[i] || ''; });
+      rankEls.forEach((el, i) => { el.style.color = origRankColors[i] || ''; });
+
+      // 下载
+      const now = new Date();
+      const ts = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}-${String(now.getMinutes()).padStart(2,'0')}`;
+      const link = document.createElement('a');
+      link.download = `排行榜_${ts}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      document.body.removeChild(overlay);
+    } catch (err) {
+      // 出错恢复
+      const allDel = lb.querySelectorAll('.btn-delete');
+      allDel.forEach(b => b.style.display = '');
+      const allRows = lb.querySelectorAll('.row');
+      allRows.forEach(r => { r.style.background = ''; });
+      lb.style.background = '';
+      lb.querySelectorAll('.name,.votes,.rank').forEach(el => { el.style.color = ''; });
+      document.body.removeChild(overlay);
+      alert('导出图片失败：' + err.message + '\n\n请检查网络连接（需要加载 html2canvas 库）。');
+    }
+  }
+
+  // ========== 尺寸控制 ==========
+  const leaderboard = document.getElementById('leaderboard');
+  const widthSlider = document.getElementById('widthSlider');
+  const heightSlider = document.getElementById('heightSlider');
+  const fontSlider = document.getElementById('fontSlider');
+  const widthValue = document.getElementById('widthValue');
+  const heightValue = document.getElementById('heightValue');
+  const fontValue = document.getElementById('fontValue');
+
+  function loadSizes() {
+    const saved = localStorage.getItem('leaderboard_sizes');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return { width: 700, rowHeight: 56, fontSize: 18 };
+  }
+
+  function saveSizes() {
+    localStorage.setItem('leaderboard_sizes', JSON.stringify({
+      width: parseInt(widthSlider.value),
+      rowHeight: parseInt(heightSlider.value),
+      fontSize: parseInt(fontSlider.value),
+    }));
+  }
+
+  function applySizes() {
+    const w = widthSlider.value;
+    const h = heightSlider.value;
+    const f = fontSlider.value;
+
+    leaderboard.style.maxWidth = w + 'px';
+    widthValue.textContent = w + 'px';
+    heightValue.textContent = h + 'px';
+    fontValue.textContent = f + 'px';
+
+    document.querySelectorAll('.name').forEach(el => {
+      el.style.fontSize = f + 'px';
+      el.style.paddingTop = ((h - f - 4) / 2) + 'px';
+      el.style.paddingBottom = ((h - f - 4) / 2) + 'px';
+    });
+    document.querySelectorAll('.votes').forEach(el => {
+      el.style.fontSize = f + 'px';
+      el.style.paddingTop = ((h - f - 4) / 2) + 'px';
+      el.style.paddingBottom = ((h - f - 4) / 2) + 'px';
+    });
+    document.querySelectorAll('.rank').forEach(el => {
+      el.style.fontSize = Math.max(f - 2, 12) + 'px';
+    });
+
+    saveSizes();
+  }
+
+  const initialSizes = loadSizes();
+  widthSlider.value = initialSizes.width;
+  heightSlider.value = initialSizes.rowHeight;
+  fontSlider.value = initialSizes.fontSize;
+
+  widthSlider.addEventListener('input', applySizes);
+  heightSlider.addEventListener('input', applySizes);
+  fontSlider.addEventListener('input', applySizes);
+
+  render();
+  applySizes();
+
+  const observer = new MutationObserver(() => { applySizes(); });
+  observer.observe(document.getElementById('boardBody'), { childList: true, subtree: false });
+</script>
+
+</body>
+</html>
